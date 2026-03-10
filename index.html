@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SUDARSHAN — The world through Krishna's eyes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:             #0c0e1a;
+      --surface:        #141830;
+      --text:           #e2ddd5;
+      --text-muted:     #a8a4b8;
+      --text-faint:     #6b6880;
+      --accent-blue:    #3d4580;
+      --accent-saffron: #c4763a;
+      --gold:           #b89a5a;
+      --accent-silver:  #9a9aae;
+      --card-height:    100dvh;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Spectral', Georgia, serif;
+      line-height: 1.7;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── Progress Bar (Instagram Stories style) ── */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      gap: 4px;
+      padding: 8px 12px 6px;
+      background: linear-gradient(to bottom, rgba(12,14,26,0.9) 0%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .progress-seg {
+      flex: 1;
+      height: 3px;
+      background: rgba(154,154,174,0.2);
+      border-radius: 2px;
+      overflow: hidden;
+      transition: background 0.3s;
+    }
+
+    .progress-seg.active {
+      background: var(--accent-saffron);
+    }
+
+    .progress-seg.visited {
+      background: rgba(196,118,58,0.5);
+    }
+
+    /* ── Scroll Container ── */
+    .snap-container {
+      height: 100%;
+      height: 100dvh;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    @media (pointer: fine) {
+      .snap-container {
+        scroll-snap-type: y proximity;
+      }
+    }
+
+    /* ── Each Card = Full Viewport ── */
+    .card-wrapper {
+      height: var(--card-height);
+      height: 100vh; /* fallback */
+      height: 100dvh;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      overflow: hidden;
+      position: relative;
+      /* Horizontal scroll for shloka focus mode */
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .card-wrapper::-webkit-scrollbar { display: none; }
+
+    /* ── Article Panel (left) ── */
+    .card-panel {
+      min-width: 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .card-inner {
+      width: 100%;
+      max-width: 680px;
+      max-height: calc(100% - 60px);
+      overflow-y: auto;
+      padding: 36px 28px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(154,154,174,0.2) transparent;
+      /* Entry animation defaults */
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+    }
+    .card-inner::-webkit-scrollbar { width: 3px; }
+    .card-inner::-webkit-scrollbar-thumb { background: rgba(154,154,174,0.2); border-radius: 3px; }
+
+    .card-wrapper.active .card-inner {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Staggered entry animations */
+    .card-wrapper.active .category { transition-delay: 0.05s; opacity: 1; transform: translateY(0); }
+    .card-wrapper.active .headline { transition-delay: 0.12s; opacity: 1; transform: translateY(0); }
+    .card-wrapper.active .source { transition-delay: 0.15s; opacity: 1; transform: translateY(0); }
+    .card-wrapper.active .commentary { transition-delay: 0.22s; opacity: 1; transform: translateY(0); }
+    .card-wrapper.active .shloka { transition-delay: 0.35s; opacity: 1; transform: translateY(0); }
+
+    .category, .headline, .source, .commentary, .shloka {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    }
+
+    /* ── Shloka Focus Panel (right — swipe to reveal) ── */
+    .shloka-focus {
+      min-width: 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 32px;
+      position: relative;
+    }
+
+    .shloka-focus-inner {
+      text-align: center;
+      max-width: 560px;
+    }
+
+    .shloka-focus .focus-sanskrit {
+      font-family: 'Spectral', Georgia, serif;
+      font-style: italic;
+      font-size: 1.6rem;
+      color: var(--accent-saffron);
+      line-height: 1.8;
+      margin-bottom: 24px;
+      letter-spacing: 0.02em;
+    }
+
+    .shloka-focus .focus-translation {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 1rem;
+      color: var(--accent-silver);
+      line-height: 1.8;
+      margin-bottom: 16px;
+      font-style: italic;
+    }
+
+    .shloka-focus .focus-ref {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .shloka-focus .focus-hint {
+      position: absolute;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.6;
+    }
+
+    .shloka-focus .bookmark-btn {
+      margin-top: 32px;
+      background: none;
+      border: 1px solid rgba(184,154,90,0.3);
+      color: var(--gold);
+      font-family: 'Inter', system-ui, sans-serif;
+      padding: 8px 24px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      letter-spacing: 0.05em;
+    }
+    .shloka-focus .bookmark-btn:hover,
+    .shloka-focus .bookmark-btn.bookmarked {
+      background: rgba(184,154,90,0.15);
+      border-color: var(--gold);
+    }
+    .shloka-focus .bookmark-btn.bookmarked::before {
+      content: '✦ ';
+    }
+
+    /* ── Background gradients per card ── */
+    .card-wrapper:nth-child(1) { background: linear-gradient(160deg, #0c0e1a 0%, #111428 50%, #161a32 100%); }
+    .card-wrapper:nth-child(2) { background: linear-gradient(160deg, #0c0e1a 0%, #101620 50%, #121a2e 100%); }
+    .card-wrapper:nth-child(3) { background: linear-gradient(160deg, #0c0e1a 0%, #16120c 50%, #1e1a12 100%); }
+    .card-wrapper:nth-child(4) { background: linear-gradient(160deg, #0c0e1a 0%, #0c1612 50%, #101e1a 100%); }
+    .card-wrapper:nth-child(5) { background: linear-gradient(160deg, #0c0e1a 0%, #160c16 50%, #1e121e 100%); }
+    .card-wrapper:nth-child(6) { background: linear-gradient(160deg, #0c0e1a 0%, #101020 50%, #141830 100%); }
+
+    /* ── Floating Header ── */
+    .floating-header {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      text-align: center;
+      transition: opacity 0.5s ease;
+      pointer-events: none;
+    }
+
+    .floating-header.hidden {
+      opacity: 0;
+    }
+
+    .floating-header .site-name {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--accent-silver);
+      opacity: 0.7;
+    }
+
+    /* ── First Card: Header + Date integrated ── */
+    .hero-header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .hero-header .site-name-big {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--accent-silver);
+      margin-bottom: 4px;
+    }
+
+    .hero-header .site-tagline {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 0.9rem;
+      font-style: italic;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-transform: lowercase;
+      margin-bottom: 12px;
+    }
+
+    .hero-header .date-bar {
+      color: var(--gold);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 1rem;
+      font-weight: 400;
+      letter-spacing: 0.05em;
+      opacity: 0.8;
+    }
+
+    /* ── Card Content Styles ── */
+    .category {
+      display: inline-block;
+      background: rgba(61, 69, 128, 0.12);
+      color: var(--accent-saffron);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+    }
+
+    .headline {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .source {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+    }
+
+    .divider {
+      border: none;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+      opacity: 0.2;
+      margin: 0 0 24px;
+    }
+
+    .commentary {
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    .commentary p {
+      font-size: 1.05rem;
+      line-height: 1.85;
+      margin-bottom: 18px;
+      color: rgba(226, 221, 213, 0.9);
+    }
+
+    .commentary p:last-child { margin-bottom: 0; }
+
+    /* Drop-cap on first commentary paragraph */
+    .commentary p:first-child::first-letter {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 3.4em;
+      float: left;
+      line-height: 0.8;
+      margin-right: 0.08em;
+      margin-top: 0.05em;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    /* ── Shloka Block (in-card) — centered verse ── */
+    .shloka {
+      margin-top: 32px;
+      padding: 20px 24px;
+      text-align: center;
+      border-left: 2px solid var(--gold);
+      background: rgba(25, 29, 53, 0.5);
+      border-radius: 0 4px 4px 0;
+      cursor: pointer;
+    }
+
+    @keyframes shloka-pulse {
+      0%, 100% { border-left-color: var(--gold); }
+      50% { border-left-color: rgba(184,154,90,0.4); }
+    }
+
+    .card-wrapper.active .shloka {
+      animation: shloka-pulse 5s ease-in-out infinite;
+    }
+
+    .shloka-sanskrit {
+      font-family: 'Spectral', Georgia, serif;
+      font-style: italic;
+      font-size: 1.1rem;
+      color: var(--gold);
+      line-height: 1.75;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .shloka-translation {
+      font-family: 'Spectral', Georgia, serif;
+      font-style: italic;
+      font-size: 0.9rem;
+      color: var(--accent-silver);
+      line-height: 1.7;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .shloka-ref {
+      font-family: 'Spectral', Georgia, serif;
+      font-style: italic;
+      font-size: 0.78rem;
+      color: var(--gold);
+      opacity: 0.7;
+      text-align: center;
+    }
+
+    /* ── Scroll-for-more indicator ── */
+    .scroll-hint {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.5s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .scroll-hint.visible { opacity: 0.6; }
+
+    .scroll-hint .arrow {
+      display: inline-block;
+      animation: bounce 1.5s ease-in-out infinite;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(4px); }
+    }
+
+    /* ── Swipe hint (horizontal) ── */
+    .swipe-hint {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      writing-mode: vertical-rl;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.8s 1s;
+    }
+
+    .card-wrapper.active .swipe-hint { opacity: 0.35; }
+
+    /* ── Footer Card ── */
+    .footer-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      padding: 40px 32px;
+    }
+
+    .footer-symbol {
+      font-size: 2rem;
+      color: var(--accent-saffron);
+      margin-bottom: 24px;
+    }
+
+    .disclaimer {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      max-width: 480px;
+    }
+
+    .disclaimer p { margin-bottom: 8px; }
+
+    /* ── Per-card reading progress ── */
+    .reading-progress {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: var(--accent-saffron);
+      opacity: 0.4;
+      transition: width 0.1s linear;
+      width: 0%;
+    }
+
+    /* ── Tap feedback ── */
+    .card-wrapper:active .card-inner {
+      transform: scale(0.995);
+      transition: transform 0.1s;
+    }
+    .card-wrapper.active:active .card-inner {
+      transform: scale(0.995);
+    }
+
+    /* ── Desktop: phone-like viewport ── */
+    @media (min-width: 800px) {
+      .snap-container {
+        max-width: 680px;
+        margin: 0 auto;
+      }
+      body {
+        background: #080a15;
+      }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .hero-header .site-name-big { font-size: 1.8rem; }
+      .headline { font-size: 1.25rem; }
+      .card-inner { padding: 32px 20px; }
+      .shloka-focus { padding: 32px 20px; }
+      .shloka-focus .focus-sanskrit { font-size: 1.3rem; }
+    }
+
+    /* Hide scrollbar on snap container */
+    .snap-container {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .snap-container::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- Progress Bar -->
+  <div class="progress-bar" id="progressBar">
+    <div class="progress-seg active" data-index="0"></div>
+    <div class="progress-seg" data-index="1"></div>
+    <div class="progress-seg" data-index="2"></div>
+    <div class="progress-seg" data-index="3"></div>
+    <div class="progress-seg" data-index="4"></div>
+  </div>
+
+  <!-- Floating Header (shows after first card) -->
+  <div class="floating-header hidden" id="floatingHeader">
+    <div class="site-name">SUDARSHAN</div>
+  </div>
+
+  <!-- Snap Container -->
+  <div class="snap-container" id="snapContainer">
+
+    <!-- Card 1 -->
+    <section class="card-wrapper active" data-index="0">
+      <div class="card-panel">
+        <div class="card-inner">
+          <div class="hero-header">
+            <div class="site-name-big">SUDARSHAN</div>
+            <div class="site-tagline">the world through Krishna's eyes</div>
+            <div class="date-bar">March 8, 2026 &mdash; Krishna's Gaze</div>
+          </div>
+          <span class="category">Dharma &amp; Politics</span>
+          <h2 class="headline">Pentagon Labels Anthropic a "Supply Chain Risk" After AI Ethics Standoff</h2>
+          <div class="source">NPR, CNBC &mdash; March 6, 2026</div>
+          <hr class="divider">
+          <div class="commentary">
+            <p>I have seen this before, Arjuna. When a warrior stands firm in what he knows to be right, the battlefield does not applaud &mdash; it punishes. Anthropic chose to draw a line where their conscience demanded it, and the machinery of power responded not with respect, but with a label: <em>risk</em>. This is the ancient pattern. The one who refuses to bend is always called dangerous by those who profit from compliance.</p>
+            <p>But consider &mdash; what is truly at risk here? Not supply chains, dear one. What trembles is the assumption that every tool, every mind, every creation must serve the war machine without question. When someone says "no, not this way," they do not weaken the chain. They reveal that it was never as strong as it pretended to be.</p>
+            <p>Arjuna too wanted to lay down his bow. I did not tell him his doubt was weakness. I told him to see clearly, act from dharma, and release the outcome. That is the hardest instruction I ever gave.</p>
+          </div>
+          <div class="shloka">
+            <div class="shloka-sanskrit">sthita-prajnasya ka bhasha samadhi-sthasya keshava<br>sthita-dhih kim prabhaseta kim asita vrajeta kim</div>
+            <div class="shloka-translation">"What are the signs of one whose wisdom is steady? How does such a person speak, sit, and move through the world?"</div>
+            <div class="shloka-ref">&mdash; Bhagavad Gita 2.54</div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint0"><span class="arrow">&#8595;</span> scroll for more</div>
+        <div class="swipe-hint">shloka &#8594;</div>
+        <div class="reading-progress" id="readProgress0"></div>
+      </div>
+      <div class="shloka-focus">
+        <div class="shloka-focus-inner">
+          <div class="focus-sanskrit">sthita-prajnasya ka bhasha<br>samadhi-sthasya keshava<br>sthita-dhih kim prabhaseta<br>kim asita vrajeta kim</div>
+          <div class="focus-translation">"What are the signs of one whose wisdom is steady? How does such a person speak, sit, and move through the world?"</div>
+          <div class="focus-ref">&mdash; Bhagavad Gita 2.54</div>
+          <button class="bookmark-btn" onclick="toggleBookmark(this)">remember this</button>
+        </div>
+        <div class="focus-hint">&larr; swipe back</div>
+      </div>
+    </section>
+
+    <!-- Card 2 -->
+    <section class="card-wrapper" data-index="1">
+      <div class="card-panel">
+        <div class="card-inner">
+          <span class="category">Karma &amp; Society</span>
+          <h2 class="headline">Bihar CM's Son Joins JD(U), Tipped for Deputy CM Despite Father's Anti-Dynasty Stance</h2>
+          <div class="source">India TV, The Week &mdash; March 8, 2026</div>
+          <hr class="divider">
+          <div class="commentary">
+            <p>I smile at this, though not unkindly. Nitish Kumar spent decades building a reputation on one pillar: that power should not be inherited like property. And now his own son steps onto the stage, and the party clears the path. This is moha &mdash; attachment &mdash; doing what it does best. It does not announce itself. It simply rearranges your principles until they no longer inconvenience the ones you love.</p>
+            <p>I do not blame the son. Every young person seeks to walk in their father's footsteps. But I do ask the father: when you spoke against dynasty, were you speaking to the nation, or were you speaking to yourself? Because dharma is not a speech &mdash; it is what you do when the cost of following it sits across from you at the dinner table.</p>
+            <p>The gap between what we profess and what we practice &mdash; that gap is where credibility goes to die. And once it dies, all the press conferences in the world cannot resurrect it.</p>
+          </div>
+          <div class="shloka">
+            <div class="shloka-sanskrit">karmanye vadhikaraste ma phaleshu kadachana<br>ma karma-phala-hetur bhur ma te sango 'stv akarmani</div>
+            <div class="shloka-translation">"You have the right to act, but never to the fruits of action. Let not the results be your motive, nor let your attachment be to inaction."</div>
+            <div class="shloka-ref">&mdash; Bhagavad Gita 2.47</div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint1"><span class="arrow">&#8595;</span> scroll for more</div>
+        <div class="swipe-hint">shloka &#8594;</div>
+        <div class="reading-progress" id="readProgress1"></div>
+      </div>
+      <div class="shloka-focus">
+        <div class="shloka-focus-inner">
+          <div class="focus-sanskrit">karmanye vadhikaraste<br>ma phaleshu kadachana<br>ma karma-phala-hetur bhur<br>ma te sango 'stv akarmani</div>
+          <div class="focus-translation">"You have the right to act, but never to the fruits of action. Let not the results be your motive, nor let your attachment be to inaction."</div>
+          <div class="focus-ref">&mdash; Bhagavad Gita 2.47</div>
+          <button class="bookmark-btn" onclick="toggleBookmark(this)">remember this</button>
+        </div>
+        <div class="focus-hint">&larr; swipe back</div>
+      </div>
+    </section>
+
+    <!-- Card 3 -->
+    <section class="card-wrapper" data-index="2">
+      <div class="card-panel">
+        <div class="card-inner">
+          <span class="category">Artha &amp; Economy</span>
+          <h2 class="headline">China Lowers GDP Target to 4.5&ndash;5%, Most Modest Since 1991</h2>
+          <div class="source">CNBC, Bloomberg &mdash; March 5, 2026</div>
+          <hr class="divider">
+          <div class="commentary">
+            <p>For thirty-five years, China chased a number. Double digits, then high single digits, then "around six." Now it whispers four-and-a-half, and the world gasps as though something has been lost. But I ask you: what exactly has been lost? A number on a spreadsheet? Or the illusion that material growth can run forever without the body &mdash; the earth, the people, the rivers &mdash; demanding rest?</p>
+            <p>There is wisdom hiding inside this retreat, if they choose to find it. Nishkama karma &mdash; action without obsessive attachment to the outcome &mdash; does not mean inaction. It means you build the road because the road is needed, not because you need to tell the world how fast you built it. The most dangerous moment for any civilization is when the number becomes the god and the people become the offering.</p>
+            <p>Slow down, I would tell them. Not because you are weak. Because you are finally wise enough to ask: growth of what, and for whom?</p>
+          </div>
+          <div class="shloka">
+            <div class="shloka-sanskrit">yoga-sthah kuru karmani sangam tyaktva dhananjaya<br>siddhy-asiddhyoh samo bhutva samatvam yoga uchyate</div>
+            <div class="shloka-translation">"Perform your duty steadfast in yoga, abandoning attachment, O Arjuna. Be indifferent to success and failure &mdash; such equanimity is called yoga."</div>
+            <div class="shloka-ref">&mdash; Bhagavad Gita 2.48</div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint2"><span class="arrow">&#8595;</span> scroll for more</div>
+        <div class="swipe-hint">shloka &#8594;</div>
+        <div class="reading-progress" id="readProgress2"></div>
+      </div>
+      <div class="shloka-focus">
+        <div class="shloka-focus-inner">
+          <div class="focus-sanskrit">yoga-sthah kuru karmani<br>sangam tyaktva dhananjaya<br>siddhy-asiddhyoh samo bhutva<br>samatvam yoga uchyate</div>
+          <div class="focus-translation">"Perform your duty steadfast in yoga, abandoning attachment, O Arjuna. Be indifferent to success and failure &mdash; such equanimity is called yoga."</div>
+          <div class="focus-ref">&mdash; Bhagavad Gita 2.48</div>
+          <button class="bookmark-btn" onclick="toggleBookmark(this)">remember this</button>
+        </div>
+        <div class="focus-hint">&larr; swipe back</div>
+      </div>
+    </section>
+
+    <!-- Card 4 -->
+    <section class="card-wrapper" data-index="3">
+      <div class="card-panel">
+        <div class="card-inner">
+          <span class="category">Dharma &amp; Politics</span>
+          <h2 class="headline">India's Environment Report: 7 of 9 Planetary Boundaries Breached</h2>
+          <div class="source">CSE, Down To Earth &mdash; March 2026</div>
+          <hr class="divider">
+          <div class="commentary">
+            <p>Seven of nine. Read that again. The earth drew nine lines and said: cross these, and I can no longer hold you the way I have held you. Humanity has crossed seven. Not in ignorance &mdash; no, the science has been clear for decades. In full knowledge. In full arrogance. This is not a failure of information. It is a failure of reverence.</p>
+            <p>When I spoke to Arjuna of my vibhutis &mdash; my divine manifestations &mdash; I said: I am the ocean, I am the Himalayas, I am the seed of all beings. I was not being poetic. I was telling him that creation is not separate from the creator. To poison the river is to poison the prayer. To strip the forest is to strip the temple.</p>
+            <p>You cannot breach seven boundaries and then light incense and call yourself spiritual. Dharma is not a Sunday practice. It is how you treat the soil beneath your feet on a Tuesday afternoon.</p>
+          </div>
+          <div class="shloka">
+            <div class="shloka-sanskrit">aham atma gudakesha sarva-bhutashaya-sthitah<br>aham adish cha madhyam cha bhutanam anta eva cha</div>
+            <div class="shloka-translation">"I am the Self seated in the hearts of all beings, O Arjuna. I am the beginning, the middle, and the end of all beings."</div>
+            <div class="shloka-ref">&mdash; Bhagavad Gita 10.20</div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint3"><span class="arrow">&#8595;</span> scroll for more</div>
+        <div class="swipe-hint">shloka &#8594;</div>
+        <div class="reading-progress" id="readProgress3"></div>
+      </div>
+      <div class="shloka-focus">
+        <div class="shloka-focus-inner">
+          <div class="focus-sanskrit">aham atma gudakesha<br>sarva-bhutashaya-sthitah<br>aham adish cha madhyam cha<br>bhutanam anta eva cha</div>
+          <div class="focus-translation">"I am the Self seated in the hearts of all beings, O Arjuna. I am the beginning, the middle, and the end of all beings."</div>
+          <div class="focus-ref">&mdash; Bhagavad Gita 10.20</div>
+          <button class="bookmark-btn" onclick="toggleBookmark(this)">remember this</button>
+        </div>
+        <div class="focus-hint">&larr; swipe back</div>
+      </div>
+    </section>
+
+    <!-- Card 5 -->
+    <section class="card-wrapper" data-index="4">
+      <div class="card-panel">
+        <div class="card-inner">
+          <span class="category">Karma &amp; Society</span>
+          <h2 class="headline">Women Hold Only 64% of Men's Legal Rights Worldwide</h2>
+          <div class="source">UN Women &mdash; March 8, 2026</div>
+          <hr class="divider">
+          <div class="commentary">
+            <p>Today the world celebrates its women and in the same breath confesses that it gives them only two-thirds of what it gives its men. Sixty-four percent. As though the atman &mdash; the soul &mdash; comes in different sizes depending on the body it inhabits. I assure you, it does not.</p>
+            <p>I told Arjuna that the wise see with equal vision: the learned priest, the elephant, the outcaste, the dog. Samadarshana &mdash; equal seeing. If the soul is the same in every being, then a law that diminishes one body to elevate another is not law. It is organized ignorance wearing a judge's robe.</p>
+            <p>This is not a women's issue. This is a humanity issue. Every right denied to a woman is a confession by the society that denied it: we do not yet understand what we are. We do not yet see. And until we see, we will keep building systems that reflect our blindness and calling them justice.</p>
+          </div>
+          <div class="shloka">
+            <div class="shloka-sanskrit">vidya-vinaya-sampanne brahmane gavi hastini<br>shuni chaiva shvapake cha panditah sama-darshinah</div>
+            <div class="shloka-translation">"The truly wise see with equal vision a learned and humble priest, a cow, an elephant, a dog, and an outcaste."</div>
+            <div class="shloka-ref">&mdash; Bhagavad Gita 5.18</div>
+          </div>
+        </div>
+        <div class="scroll-hint" id="scrollHint4"><span class="arrow">&#8595;</span> scroll for more</div>
+        <div class="swipe-hint">shloka &#8594;</div>
+        <div class="reading-progress" id="readProgress4"></div>
+      </div>
+      <div class="shloka-focus">
+        <div class="shloka-focus-inner">
+          <div class="focus-sanskrit">vidya-vinaya-sampanne<br>brahmane gavi hastini<br>shuni chaiva shvapake cha<br>panditah sama-darshinah</div>
+          <div class="focus-translation">"The truly wise see with equal vision a learned and humble priest, a cow, an elephant, a dog, and an outcaste."</div>
+          <div class="focus-ref">&mdash; Bhagavad Gita 5.18</div>
+          <button class="bookmark-btn" onclick="toggleBookmark(this)">remember this</button>
+        </div>
+        <div class="focus-hint">&larr; swipe back</div>
+      </div>
+    </section>
+
+    <!-- Card 6: Footer -->
+    <section class="card-wrapper" data-index="5">
+      <div class="card-panel">
+        <div class="card-inner footer-card">
+          <div class="footer-symbol">&#x2733;</div>
+          <div class="disclaimer">
+            <p>This website is not affiliated with Sudarshan News, the Indian news organization. "Sudarshan" refers to Lord Krishna's divine discus (Sudarshana Chakra).</p>
+            <p>All commentary is AI-generated spiritual reflection inspired by the Bhagavad Gita. It is not scripture, religious instruction, or journalistic opinion. News summaries are sourced from publicly available reports.</p>
+            <p>&copy; 2026 sudarshan.news</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      const container = document.getElementById('snapContainer');
+      const cards = document.querySelectorAll('.card-wrapper');
+      const progressSegs = document.querySelectorAll('.progress-seg');
+      const floatingHeader = document.getElementById('floatingHeader');
+      const totalArticles = 5; // excluding footer
+      let currentIndex = 0;
+
+      // ── IntersectionObserver for active card detection ──
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
+            const idx = parseInt(entry.target.dataset.index);
+            setActiveCard(idx);
+          }
+        });
+      }, {
+        root: container,
+        threshold: 0.5
+      });
+
+      cards.forEach(card => observer.observe(card));
+
+      function setActiveCard(idx) {
+        if (idx === currentIndex) return;
+        currentIndex = idx;
+
+        // Update active class
+        cards.forEach((c, i) => {
+          c.classList.toggle('active', i === idx);
+        });
+
+        // Update progress bar
+        progressSegs.forEach((seg, i) => {
+          seg.classList.remove('active', 'visited');
+          if (i === idx && i < totalArticles) seg.classList.add('active');
+          else if (i < idx) seg.classList.add('visited');
+        });
+
+        // Floating header: show after first card
+        if (idx > 0) {
+          floatingHeader.classList.remove('hidden');
+        } else {
+          floatingHeader.classList.add('hidden');
+        }
+
+        // Reset horizontal scroll to article panel
+        cards[idx].scrollLeft = 0;
+      }
+
+      // Set first card active on load
+      cards[0].classList.add('active');
+
+      // ── Inner scroll conflict resolution ──
+      cards.forEach((card, idx) => {
+        if (idx >= totalArticles) return; // skip footer
+        const inner = card.querySelector('.card-inner');
+        const scrollHint = document.getElementById('scrollHint' + idx);
+        const readProgress = document.getElementById('readProgress' + idx);
+
+        // Check if inner content overflows
+        const checkOverflow = () => {
+          if (!inner) return;
+          const hasOverflow = inner.scrollHeight > inner.clientHeight + 10;
+          if (scrollHint) {
+            scrollHint.classList.toggle('visible', hasOverflow);
+          }
+        };
+
+        // Run after layout
+        setTimeout(checkOverflow, 100);
+        window.addEventListener('resize', checkOverflow);
+
+        // Reading progress within card
+        if (inner && readProgress) {
+          inner.addEventListener('scroll', () => {
+            const pct = inner.scrollTop / (inner.scrollHeight - inner.clientHeight) * 100;
+            readProgress.style.width = Math.min(pct, 100) + '%';
+
+            // Hide scroll hint when scrolled
+            if (scrollHint && inner.scrollTop > 20) {
+              scrollHint.classList.remove('visible');
+            }
+          });
+        }
+
+        // Lock outer snap while inner is scrolling
+        let innerScrolling = false;
+        if (inner) {
+          inner.addEventListener('touchstart', () => {
+            const hasOverflow = inner.scrollHeight > inner.clientHeight + 10;
+            const atTop = inner.scrollTop <= 0;
+            const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 2;
+
+            if (hasOverflow && !atTop && !atBottom) {
+              container.style.overflowY = 'hidden';
+              innerScrolling = true;
+            }
+          });
+
+          inner.addEventListener('touchend', () => {
+            if (innerScrolling) {
+              container.style.overflowY = 'scroll';
+              innerScrolling = false;
+            }
+          });
+
+          inner.addEventListener('scroll', () => {
+            const atTop = inner.scrollTop <= 0;
+            const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 2;
+            if (atTop || atBottom) {
+              container.style.overflowY = 'scroll';
+              innerScrolling = false;
+            }
+          });
+        }
+      });
+
+      // ── Horizontal swipe: restrict to center 70% of screen ──
+      cards.forEach(card => {
+        card.addEventListener('touchstart', (e) => {
+          const touch = e.touches[0];
+          const screenW = window.innerWidth;
+          const margin = screenW * 0.15;
+          // Only allow horizontal scroll in center 70%
+          if (touch.clientX < margin || touch.clientX > screenW - margin) {
+            card.style.overflowX = 'hidden';
+          } else {
+            card.style.overflowX = 'auto';
+          }
+        });
+        card.addEventListener('touchend', () => {
+          card.style.overflowX = 'auto';
+        });
+      });
+
+      // ── Keyboard navigation ──
+      document.addEventListener('keydown', (e) => {
+        const activeCard = cards[currentIndex];
+
+        if (e.key === 'ArrowDown' || e.key === 'j') {
+          e.preventDefault();
+          if (currentIndex < cards.length - 1) {
+            cards[currentIndex + 1].scrollIntoView({ behavior: 'smooth' });
+          }
+        } else if (e.key === 'ArrowUp' || e.key === 'k') {
+          e.preventDefault();
+          if (currentIndex > 0) {
+            cards[currentIndex - 1].scrollIntoView({ behavior: 'smooth' });
+          }
+        } else if (e.key === 'ArrowRight' || e.key === 'l') {
+          e.preventDefault();
+          activeCard.scrollTo({ left: activeCard.scrollWidth, behavior: 'smooth' });
+        } else if (e.key === 'ArrowLeft' || e.key === 'h') {
+          e.preventDefault();
+          activeCard.scrollTo({ left: 0, behavior: 'smooth' });
+        }
+      });
+
+      // ── Double-tap bookmark on shloka ──
+      let lastTap = 0;
+      document.querySelectorAll('.shloka').forEach(shloka => {
+        shloka.addEventListener('click', (e) => {
+          const now = Date.now();
+          if (now - lastTap < 300) {
+            // Double tap — find the shloka focus bookmark button in same card
+            const wrapper = shloka.closest('.card-wrapper');
+            const btn = wrapper.querySelector('.bookmark-btn');
+            if (btn) toggleBookmark(btn);
+          }
+          lastTap = now;
+        });
+      });
+
+      // ── Shloka click → open focus mode ──
+      document.querySelectorAll('.shloka').forEach(shloka => {
+        shloka.addEventListener('click', () => {
+          const wrapper = shloka.closest('.card-wrapper');
+          wrapper.scrollTo({ left: wrapper.scrollWidth, behavior: 'smooth' });
+        });
+      });
+    })();
+
+    // ── Bookmark toggle (visual only) ──
+    function toggleBookmark(btn) {
+      btn.classList.toggle('bookmarked');
+      btn.textContent = btn.classList.contains('bookmarked') ? 'remembered' : 'remember this';
+    }
+  </script>
+</body>
+</html>
